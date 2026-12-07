@@ -1,0 +1,91 @@
+name: OSINTClaw
+
+on:
+  schedule:
+    - cron: "23 5 * * *"
+  workflow_dispatch:
+    inputs:
+      publish_public_copy:
+        description: "Gerar JSON publico sanitizado como artifact (nao faz deploy)"
+        required: false
+        default: "false"
+        type: choice
+        options:
+          - "false"
+          - "true"
+
+concurrency:
+  group: osintclaw-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  run:
+    name: Run defensive OSINT pipeline
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: |
+            pyproject.toml
+            requirements.txt
+
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e .
+
+      - name: Prepare config
+        env:
+          VULNERS_API_KEY: ${{ secrets.VULNERS_API_KEY }}
+        run: |
+          mkdir -p reports public-copy
+          cp configs/osintclaw.example.yaml configs/osintclaw.ci.yaml
+          python - <<'PY'
+          import os
+          from pathlib import Path
+          p = Path('configs/osintclaw.ci.yaml')
+          s = p.read_text(encoding='utf-8')
+          s = s.replace('publish_copy_json: /opt/app/public/security/osintclaw/latest.json', 'publish_copy_json: public-copy/latest.json')
+          s = s.replace('output_json: /opt/osintclaw/reports/latest.json', 'output_json: reports/latest.json')
+          s = s.replace('output_md: /opt/osintclaw/reports/latest.md', 'output_md: reports/latest.md')
+          if os.environ.get('VULNERS_API_KEY'):
+              s = s.replace('vulners: false', 'vulners: true', 1)
+              s = s.replace('enabled: false\n  api_key: ${VULNERS_API_KEY}', 'enabled: true\n  api_key: ${VULNERS_API_KEY}', 1)
+          p.write_text(s, encoding='utf-8')
+          PY
+
+      - name: Run OSINTClaw
+        env:
+          VULNERS_API_KEY: ${{ secrets.VULNERS_API_KEY }}
+        run: |
+          python -m osintclaw.run --config configs/osintclaw.ci.yaml
+
+      - name: Upload reports
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: osintclaw-reports
+          path: |
+            reports/latest.json
+            reports/latest.md
+          retention-days: 7
+
+      - name: Upload sanitized public copy
+        if: inputs.publish_public_copy == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: osintclaw-public-json
+          path: public-copy/latest.json
+          retention-days: 7
