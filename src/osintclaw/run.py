@@ -8,6 +8,8 @@ from .config import load_config
 from .collectors.dns_inventory import collect as collect_dns
 from .collectors.myrecon import collect as collect_myrecon
 from .collectors.cisa_kev import collect as collect_cisa_kev
+from .collectors.nvd_recent import collect as collect_nvd
+from .collectors.surface_watch import collect as collect_surface
 from .collectors.telegram_readonly import collect as collect_telegram
 from .collectors.onion_tor import collect as collect_onion
 from .collectors.zeronet import collect as collect_zeronet
@@ -36,11 +38,22 @@ def main() -> int:
         results["myrecon"] = collect_myrecon(limit=20)
     if sources.get("cisa_kev", True):
         results["cisa_kev"] = collect_cisa_kev(limit=20)
+    if sources.get("nvd_recent", True):
+        n = cfg.raw.get("nvd", {})
+        results["nvd_recent"] = collect_nvd(
+            days=int(n.get("days", 7)),
+            limit=int(n.get("limit", 30)),
+            watchlist=n.get("watchlist"),
+        )
+    if sources.get("surface_watch", True):
+        sw = cfg.raw.get("surface", {})
+        results["surface_watch"] = collect_surface(targets=sw.get("targets"), timeout=int(sw.get("timeout", 12)))
     if sources.get("telegram_readonly", False) and cfg.telegram.get("enabled", False):
         results["telegram_readonly"] = collect_telegram(
             tg_bin=cfg.telegram.get("tg_bin", "tg"),
             max_chats=int(cfg.telegram.get("max_chats", 30)),
             max_messages_per_chat=int(cfg.telegram.get("max_messages_per_chat", 30)),
+            include_only=cfg.telegram.get("threat_channels", []),
         )
 
     if sources.get("tor_onion", False):
@@ -74,7 +87,7 @@ def main() -> int:
         "results": results,
         "notes": [
             "Local defensive OSINT workspace. Read-only collection.",
-            "Telegram collection is read-only and never sends messages.",
+            "Threat-channel collection is read-only and only for explicitly configured channels.",
             "Confirm asset ownership before treating a name as in-scope.",
         ],
     }
@@ -105,9 +118,66 @@ def main() -> int:
 
     publish = cfg.report.get("publish_copy_json")
     if publish:
+        allowed_sources = {"cisa_kev", "nvd_recent", "darkweb_cyber", "tor_onion", "zeronet", "surface_watch"}
+        public_counts = {
+            k: v for k, v in summary.get("counts", {}).items()
+            if k not in {"domains", "telegram_chats", "myrecon_items"}
+        }
+        public_highlights = [
+            h for h in summary.get("highlights", [])
+            if h.get("type") not in {"telegram", "dns"}
+        ]
+        public_results = {
+            k: v for k, v in results.items()
+            if k in allowed_sources
+        }
+        # redact forbidden public strings
+        import re
+        def _redact(obj):
+            if isinstance(obj, str):
+                r=obj
+                for pat,rep in [(r'(?i)\bnvidia\b','Fornecedor A'),(r'(?i)\btelegram\b','Canal monitorado'),(r'(?i)\blegion\b','[redacted]'),(r'(?i)denck\.pro','dominio-autorizado'),(r'(?i)denck\.tech','dominio-autorizado')]:
+                    r=re.sub(pat,rep,r)
+                return r
+            if isinstance(obj, list):
+                return [_redact(x) for x in obj]
+            if isinstance(obj, dict):
+                return {k:_redact(v) for k,v in obj.items()}
+            return obj
+        public_results = _redact(public_results)
+        public_highlights = _redact(public_highlights)
+        public_counts = _redact(public_counts)
+        public_payload = {
+            "name": payload["name"],
+            "version": payload["version"],
+            "generatedAt": payload["generatedAt"],
+            "workspace": {
+                "name": cfg.workspace.get("name"),
+                "owner": cfg.workspace.get("owner"),
+            },
+            "sources": {k: bool(v) for k, v in sources.items() if k in allowed_sources},
+            "agents": {
+                "planner": {
+                    "agent": "planner",
+                    "mode": "supervised",
+                    "selected_sources": sorted(k for k, v in sources.items() if v and k in allowed_sources),
+                },
+                "darkweb": {"name": "darkweb", "role": "public cyber leak-site intelligence"},
+            },
+            "summary": {
+                "highlights": public_highlights,
+                "counts": public_counts,
+            },
+            "results": public_results,
+            "notes": [
+                "Defensive OSINT agent framework. Read-only public collection.",
+                "No private inventory, no personal chats, no claim URLs and no personal data are published.",
+                "Confirm ownership and scope before treating a finding as actionable.",
+            ],
+        }
         pub = Path(publish)
         pub.parent.mkdir(parents=True, exist_ok=True)
-        pub.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+        pub.write_text(json.dumps(public_payload, ensure_ascii=False, indent=2), encoding="utf-8")
 
     print(str(out_json))
     return 0

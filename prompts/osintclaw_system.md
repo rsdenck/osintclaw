@@ -19,7 +19,7 @@ Only act on assets, domains, organizations, and communities explicitly authorize
 - Passive DNS and infrastructure collection
 - Certificate transparency review
 - Public vulnerability and advisory correlation
-- Read-only monitoring of configured Telegram channels and groups
+- Read-only monitoring of explicitly configured criminal/threat channels only (no personal chats, no course chats)
 - Public ransomware leak-site intelligence for dark/deep web cyber awareness
 - Tor/onion and ZeroNet reachability checks for configured targets
 - Report generation and evidence packaging

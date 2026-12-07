@@ -1,5 +1,7 @@
 # OSINTClaw
 
+![OSINTClaw banner](./osintclaw-banner.webp)
+
 OSINTClaw is a framework of AI agents for authorized defensive OSINT. It follows the same local-first, tool-using agent model as NemoClaw and ZeroClaw, but its focus is intelligence collection, correlation, exposure monitoring, dark/deep web cyber reporting, and evidence-ready output before an issue becomes an incident.
 
 OSINTClaw is not a fork of NemoClaw or ZeroClaw. It is an independent agent project specialized for defensive OSINT through its system prompt, skills, collection tools, correlation rules, and reporting workflow.
@@ -10,7 +12,7 @@ OSINTClaw is not a fork of NemoClaw or ZeroClaw. It is an independent agent proj
 - Passive recon and certificate transparency review
 - Dependency and image exposure review (SBOM + Trivy workflow)
 - Vulnerability correlation (OSV, vendor advisories, CISA KEV, FIRST EPSS)
-- Monitoring sources for situational awareness (public feeds, Telegram channels/groups read-only, Tor/onion and ZeroNet reachability when configured)
+- Monitoring sources for situational awareness (public feeds, selected read-only threat channels when explicitly configured, Tor/onion and ZeroNet reachability when configured)
 - Dark/deep web cyber intelligence from public ransomware leak-site indexes
 - Agent planning and reasoning over collected evidence
 - Report generation for the Denck Security workspace (`/security/osintclaw`)
@@ -38,7 +40,7 @@ The agent must remain supervised by default. It must not exploit, brute force, b
 
 - Local execution. No automatic exploitation.
 - No credential, token, or private key is stored in this repository.
-- Telegram integration is read-only monitoring (`tg` CLI). OSINTClaw must never post, reply, or contact groups/channels.
+- Any chat monitoring must be read-only, explicitly configured, and limited to criminal/threat channels. No posting, replying, or contact.
 - Only monitor assets and communities relevant to authorized defensive scope.
 - The agent must cite sources and separate facts from inferences.
 - High-impact actions require explicit operator approval.
@@ -65,23 +67,13 @@ cp configs/osintclaw.example.yaml configs/osintclaw.local.yaml
 python -m osintclaw.run --config configs/osintclaw.local.yaml
 ```
 
-## NVIDIA API keys
+## Model configuration
 
-OSINTClaw uses NVIDIA-hosted inference. Configure keys via environment variables or local YAML only:
-
-```yaml
-nvidia:
-  base_url: https://integrate.api.nvidia.com/v1
-  model: nvidia/llama-3.1-nemotron-70b-instruct
-  api_keys:
-    - ${NVIDIA_API_KEY_1}
-    - ${NVIDIA_API_KEY_2}
-    - ${NVIDIA_API_KEY_3}
-```
+Inference provider configuration is local-only. Store credentials in local config or environment variables and never commit them.
 
 ## Training and specialization
 
-OSINTClaw is specialized for OSINT through its system prompt, agent roles, collection skills, correlation rules, and evaluation set. Model weights and any fine-tuning datasets must be stored outside this repository. The inference layer uses NVIDIA providers with key rotation configured locally.
+OSINTClaw is specialized for OSINT through its system prompt, agent roles, collection skills, correlation rules, and evaluation set. Model weights and any fine-tuning datasets must be stored outside this repository.
 
 ## Output
 

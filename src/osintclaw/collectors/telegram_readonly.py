@@ -11,7 +11,7 @@ def _run(cmd: list[str], timeout: int = 30) -> tuple[int, str, str]:
     return p.returncode, p.stdout, p.stderr
 
 
-def collect(tg_bin: str = "tg", max_chats: int = 30, max_messages_per_chat: int = 30) -> dict[str, Any]:
+def collect(tg_bin: str = "tg", max_chats: int = 30, max_messages_per_chat: int = 30, include_only: list[str] | None = None) -> dict[str, Any]:
     tg = shutil.which(tg_bin) or tg_bin
     if not shutil.which(tg) and tg == tg_bin:
         return {"source": "telegram_readonly", "ok": False, "error": f"tg binary not found: {tg_bin}", "items": []}
@@ -33,9 +33,26 @@ def collect(tg_bin: str = "tg", max_chats: int = 30, max_messages_per_chat: int 
             item = {"raw": line}
         chats.append(item)
 
+    allow = [x.lower() for x in (include_only or []) if x]
+    if not allow:
+        return {
+            "source": "telegram_readonly",
+            "ok": True,
+            "count": 0,
+            "items": [],
+            "note": "no explicit threat channels configured; all-chat collection disabled",
+        }
+
+    # only explicit threat channels/groups; no personal or course chats
+    filtered = []
+    for c in chats:
+        hay = " ".join(str(c.get(k) or "") for k in ("title", "name", "username", "raw")).lower()
+        if any(token in hay for token in allow):
+            filtered.append(c)
+
     # best-effort enrichment: read-only metadata only (no message bodies published)
     enriched = []
-    for c in chats[:max_chats]:
+    for c in filtered[:max_chats]:
         chat_id = c.get("id") or c.get("chat_id") or c.get("peer_id")
         msg_count = 0
         if chat_id:

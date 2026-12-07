@@ -11,8 +11,28 @@ def summarize(results: dict[str, Any]) -> dict[str, Any]:
     onion = results.get("onion_tor", {})
     zeronet = results.get("zeronet", {})
     darkweb = results.get("darkweb_cyber", {})
+    nvd = results.get("nvd_recent", {})
+    surface = results.get("surface_watch", {})
 
     highlights = []
+    if surface.get("ok"):
+        issues = surface.get("issues", 0)
+        highlights.append({
+            "type": "surface",
+            "severity": "warn" if issues else "info",
+            "title": "Superficie publica monitorada",
+            "detail": f"{surface.get('count',0)} alvos verificados, {issues} achados passivos de header/TLS",
+        })
+    if nvd.get("ok"):
+        items = nvd.get("items") or []
+        if items:
+            top = items[0]
+            highlights.append({
+                "type": "nvd",
+                "severity": "high" if str(top.get("severity", "")).upper() in {"CRITICAL", "HIGH"} else "info",
+                "title": f"CVE recente: {top.get('id', 'CVE')}",
+                "detail": f"{top.get('vendor', '-')}/{top.get('product', '-')} - {top.get('severity', 'UNKNOWN')} {top.get('score', 0)}",
+            })
     if kev.get("ok"):
         items = kev.get("items", [])
         if items:
@@ -69,5 +89,12 @@ def summarize(results: dict[str, Any]) -> dict[str, Any]:
             "zeronet_reachable": zeronet.get("reachable", 0),
             "darkweb_victims": darkweb.get("count", 0),
             "darkweb_total": darkweb.get("total_available", 0),
+            "cve_recent": nvd.get("count", 0),
+            "cve_matched": nvd.get("matched", 0),
+            "cve_critical": dict(nvd.get("severities") or []).get("CRITICAL", 0),
+            "cve_high": dict(nvd.get("severities") or []).get("HIGH", 0),
+            "cve_vendors": len(nvd.get("vendors") or []),
+            "surface_targets": surface.get("count", 0),
+            "surface_issues": surface.get("issues", 0),
         },
     }

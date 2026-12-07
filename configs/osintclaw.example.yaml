@@ -1,31 +1,34 @@
 workspace:
-  name: denck-osintclaw
-  owner: Denck
+  name: osintclaw
+  owner: your-org
   authorized_domains:
-  - denck.pro
-  - denck.tech
-nvidia:
-  base_url: https://integrate.api.nvidia.com/v1
-  model: meta/llama-3.1-70b-instruct
+  - example.com
+llm:
+  provider: local-config
+  base_url: ${LLM_BASE_URL}
+  model: ${LLM_MODEL}
   api_keys:
-  - ${NVIDIA_API_KEY_1}
-  - ${NVIDIA_API_KEY_2}
-  - ${NVIDIA_API_KEY_3}
+  - ${LLM_API_KEY_1}
+  - ${LLM_API_KEY_2}
+  - ${LLM_API_KEY_3}
 sources:
-  dns_inventory: true
+  dns_inventory: false
   myrecon: true
   cisa_kev: true
   osv: false
-  telegram_readonly: true
+  telegram_readonly: false
   tor_onion: true
   zeronet: true
   darkweb_cyber: true
+  nvd_recent: true
+  surface_watch: true
 telegram:
-  enabled: true
+  enabled: false
   mode: readonly
   tg_bin: tg
   max_chats: 30
   max_messages_per_chat: 20
+  threat_channels: []
 tor:
   timeout: 25
   targets:
@@ -56,3 +59,80 @@ darkweb:
   - denck
   - denck.pro
   - ranlens
+nvd:
+  enabled: true
+  days: 7
+  limit: 30
+  watchlist:
+  - microsoft
+  - windows
+  - azure
+  - exchange
+  - sharepoint
+  - google
+  - chrome
+  - android
+  - chromium
+  - oracle
+  - cisco
+  - fortinet
+  - ivanti
+  - sap
+  - vmware
+  - apache
+  - linux
+  - openssl
+  - citrix
+  - adobe
+  - gov.br
+  - government
+  - federal
+  - prefeitura
+  - ministerio
+  - tribunal
+  - brasil
+  - brazil
+  - serpro
+  - dataprev
+  - petrobras
+  - embraer
+surface:
+  enabled: true
+  timeout: 12
+  targets:
+  - name: Microsoft
+    url: https://www.microsoft.com
+    sector: big-tech
+  - name: Google
+    url: https://www.google.com
+    sector: big-tech
+  - name: Plataforma de GPU/IA
+    url: https://www.nvidia.com
+    sector: big-tech
+  - name: Apple
+    url: https://www.apple.com
+    sector: big-tech
+  - name: AWS
+    url: https://aws.amazon.com
+    sector: cloud
+  - name: Cloudflare
+    url: https://www.cloudflare.com
+    sector: cloud
+  - name: Gov.br
+    url: https://www.gov.br
+    sector: governo-br
+  - name: Banco Central
+    url: https://www.bcb.gov.br
+    sector: governo-br
+  - name: STF
+    url: https://portal.stf.jus.br
+    sector: governo-br
+  - name: Petrobras
+    url: https://petrobras.com.br
+    sector: empresa-br
+  - name: Itaú
+    url: https://www.itau.com.br
+    sector: empresa-br
+  - name: Banco do Brasil
+    url: https://www.bb.com.br
+    sector: empresa-br
