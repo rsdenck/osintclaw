@@ -1,0 +1,25 @@
+# secrets
+configs/osintclaw.local.yaml
+configs/*.local.*
+.env
+*.env
+**/secrets*
+**/*token*
+**/*credential*
+
+# runtime
+data/
+reports/*
+!reports/.gitkeep
+public-copy/
+__pycache__/
+*.pyc
+.venv/
+venv/
+dist/
+build/
+node_modules/
+
+# os
+.DS_Store
+osint.md
