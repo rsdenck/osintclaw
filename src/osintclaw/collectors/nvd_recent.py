@@ -7,130 +7,151 @@ from urllib.parse import urlencode
 
 import requests
 
-
 NVD_API = "https://services.nvd.nist.gov/rest/json/cves/2.0"
 
 DEFAULT_WATCHLIST = [
-    "microsoft", "windows", "azure", "exchange", "sharepoint",
-    "google", "chrome", "android", "chromium",
+    "microsoft",
+    "windows",
+    "azure",
+    "exchange",
+    "sharepoint",
+    "google",
+    "chrome",
+    "android",
+    "chromium",
     "nvidia",
-    "oracle", "cisco", "fortinet", "ivanti", "sap", "vmware",
-    "apache", "linux", "openssl", "citrix", "adobe",
-    "gov.br", "government", "federal", "prefeitura", "ministerio", "tribunal",
-    "brasil", "brazil", "serpro", "dataprev", "petrobras", "embraer",
+    "oracle",
+    "cisco",
+    "fortinet",
+    "ivanti",
+    "sap",
+    "vmware",
+    "apache",
+    "linux",
+    "openssl",
+    "citrix",
+    "adobe",
+    "gov.br",
+    "government",
+    "federal",
+    "prefeitura",
+    "ministerio",
+    "tribunal",
+    "brasil",
+    "brazil",
+    "serpro",
+    "dataprev",
+    "petrobras",
+    "embraer",
 ]
 
 
-def _severity(cve: dict[str, Any]) -> str:
-    metrics = cve.get("metrics") or {}
-    for key in ("cvssMetricV31", "cvssMetricV30", "cvssMetricV40", "cvssMetricV2"):
-        arr = metrics.get(key) or []
-        for m in arr:
-            sev = (m.get("cvssData") or {}).get("baseSeverity") or m.get("baseSeverity")
-            if sev:
-                return str(sev).upper()
-    return "UNKNOWN"
-
-
-def _score(cve: dict[str, Any]) -> float:
-    metrics = cve.get("metrics") or {}
-    for key in ("cvssMetricV31", "cvssMetricV30", "cvssMetricV40", "cvssMetricV2"):
-        arr = metrics.get(key) or []
-        for m in arr:
-            score = (m.get("cvssData") or {}).get("baseScore")
-            if score is not None:
-                try:
-                    return float(score)
-                except Exception:
-                    pass
-    return 0.0
-
-
 def _vendor_product(cve: dict[str, Any]) -> tuple[str, str]:
-    for conf in cve.get("configurations") or []:
-        for node in conf.get("nodes") or []:
-            for match in node.get("cpeMatch") or []:
-                criteria = match.get("criteria") or ""
-                parts = criteria.split(":")
-                if len(parts) >= 5:
-                    return parts[3], parts[4]
+    configs = cve.get("configurations", [])
+    for cfg in configs:
+        for node in cfg.get("nodes", []):
+            for m in node.get("cpeMatch", []):
+                crit = m.get("criteria", "")
+                parts = crit.split(":")
+                if len(parts) >= 5 and parts[0].startswith("cpe:"):
+                    vendor = parts[3]
+                    product = parts[4]
+                    if vendor not in ("*", "-"):
+                        return vendor, product
     return "unknown", "unknown"
 
 
+def _severity(cve: dict[str, Any]) -> tuple[str, float]:
+    metrics = cve.get("metrics", {})
+    for key in ("cvssMetricV40", "cvssMetricV31", "cvssMetricV30", "cvssMetricV2"):
+        arr = metrics.get(key) or []
+        if arr:
+            data = arr[0].get("cvssData", {})
+            sev = data.get("baseSeverity") or arr[0].get("baseSeverity") or "UNKNOWN"
+            score = float(data.get("baseScore") or 0)
+            return str(sev).upper(), score
+    return "UNKNOWN", 0.0
+
+
 def _description(cve: dict[str, Any]) -> str:
-    for d in cve.get("descriptions") or []:
+    for d in cve.get("descriptions", []):
         if d.get("lang") == "en":
-            return str(d.get("value") or "")
-    return ""
+            return (d.get("value") or "")[:280]
+    desc = cve.get("descriptions", [])
+    return (desc[0].get("value") if desc else "")[:280]
 
 
-def collect(days: int = 7, limit: int = 30, timeout: int = 30, watchlist: list[str] | None = None) -> dict[str, Any]:
+def collect(
+    days: int = 7,
+    limit: int = 30,
+    watchlist: list[str] | None = None,
+    timeout: int = 20,
+) -> dict[str, Any]:
     watch = [w.lower() for w in (watchlist or DEFAULT_WATCHLIST) if w]
     end = datetime.now(timezone.utc)
     start = end - timedelta(days=max(1, days))
     params = {
         "pubStartDate": start.strftime("%Y-%m-%dT%H:%M:%S.000"),
-        "pubEndDate": end.strftime("%Y-%m-%dT%H:%M:%S.999"),
-        "resultsPerPage": 200,
+        "pubEndDate": end.strftime("%Y-%m-%dT%H:%M:%S.000"),
+        "resultsPerPage": 2000,
     }
+    url = f"{NVD_API}?{urlencode(params)}"
     try:
-        r = requests.get(f"{NVD_API}?{urlencode(params)}", timeout=timeout, headers={"User-Agent": "OSINTClaw/0.1"})
+        r = requests.get(url, timeout=timeout, headers={"User-Agent": "OSINTClaw/0.1 (+defensive)"})
         r.raise_for_status()
-        payload = r.json()
+        data = r.json()
+        vulns = data.get("vulnerabilities", [])
+        items = []
+        for wrap in vulns:
+            cve = wrap.get("cve", {})
+            cve_id = cve.get("id")
+            vendor, product = _vendor_product(cve)
+            sev, score = _severity(cve)
+            desc = _description(cve)
+            text = f"{cve_id} {vendor} {product} {desc}".lower()
+            matched = [w for w in watch if w in text]
+            if not matched:
+                continue
+            items.append(
+                {
+                    "id": cve_id,
+                    "vendor": vendor,
+                    "product": product,
+                    "severity": sev,
+                    "score": score,
+                    "published": (cve.get("published") or "")[:19],
+                    "watch_hits": matched[:6],
+                    "description": desc,
+                    "status": cve.get("vulnStatus"),
+                }
+            )
+        sev_order = {"CRITICAL": 0, "HIGH": 1, "MEDIUM": 2, "LOW": 3, "UNKNOWN": 4}
+        items.sort(key=lambda x: (sev_order.get(x["severity"], 9), -x["score"], x["published"]))
+        top = items[:limit]
+        vendors = Counter(i["vendor"] for i in top if i["vendor"] != "unknown")
+        products = Counter(f"{i['vendor']}/{i['product']}" for i in top if i["vendor"] != "unknown")
+        severities = Counter(i["severity"] for i in top)
+        return {
+            "source": "nvd_recent",
+            "ok": True,
+            "count": len(top),
+            "matched": len(items),
+            "total_scanned": len(vulns),
+            "days": days,
+            "vendors": vendors.most_common(10),
+            "products": products.most_common(10),
+            "severities": severities.most_common(),
+            "items": top,
+            "total_available": data.get("totalResults", len(vulns)),
+        }
     except Exception as e:
-        return {"source": "nvd_recent", "ok": False, "count": 0, "items": [], "error": str(e)[:300]}
-
-    items = []
-    for row in payload.get("vulnerabilities") or []:
-        cve = row.get("cve") or {}
-        vendor, product = _vendor_product(cve)
-        desc = _description(cve)
-        hay = f"{vendor} {product} {desc}".lower()
-        matched = [w for w in watch if w in hay]
-        if not matched:
-            continue
-        vendor_name = vendor
-        product_name = product
-        if vendor_name == "unknown":
-            for w in ("microsoft","google","nvidia","oracle","cisco","fortinet","ivanti","sap","vmware","apache","linux","openssl","citrix","adobe","apple","cloudflare","github","brazil","gov.br"):
-                if w in matched:
-                    vendor_name = w
-                    break
-            if vendor_name == "unknown":
-                vendor_name = matched[0]
-        if product_name == "unknown":
-            for w in ("windows","chrome","android","exchange","sharepoint","azure","linux","apache","openssl","sap"):
-                if w in matched:
-                    product_name = w
-                    break
-            if product_name == "unknown":
-                product_name = vendor_name
-        items.append({
-            "id": cve.get("id"),
-            "published": cve.get("published"),
-            "lastModified": cve.get("lastModified"),
-            "status": cve.get("vulnStatus"),
-            "severity": _severity(cve),
-            "score": _score(cve),
-            "vendor": vendor_name,
-            "product": product_name,
-            "watch": sorted(set(matched))[:5],
-            "description": desc[:360],
-            "source": "nvd",
-        })
-
-    items.sort(key=lambda x: (x.get("score", 0), x.get("published") or ""), reverse=True)
-    selected = items[: max(1, limit)]
-    vendors = Counter(i.get("vendor", "unknown") for i in items)
-    severities = Counter(i.get("severity", "UNKNOWN") for i in items)
-    return {
-        "source": "nvd_recent",
-        "ok": True,
-        "count": len(selected),
-        "total_recent": payload.get("totalResults", 0),
-        "matched": len(items),
-        "vendors": vendors.most_common(12),
-        "severities": severities.most_common(),
-        "items": selected,
-        "note": "Ultimas CVEs publicas filtradas por fornecedores e setores monitorados.",
-    }
+        return {
+            "source": "nvd_recent",
+            "ok": False,
+            "error": str(e),
+            "count": 0,
+            "items": [],
+            "vendors": [],
+            "products": [],
+            "severities": [],
+        }

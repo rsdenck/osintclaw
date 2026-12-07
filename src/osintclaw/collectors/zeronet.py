@@ -1,8 +1,8 @@
 from __future__ import annotations
 
 from typing import Any
-import requests
 
+import requests
 
 DEFAULT_TARGETS = [
     {"name": "ZeroHello", "address": "1HeLLo4uzjaLetFx6NH3PMwFP3qbRbTf3D"},
@@ -11,7 +11,11 @@ DEFAULT_TARGETS = [
 ]
 
 
-def collect(base_url: str = "http://127.0.0.1:43110", targets: list[dict[str, Any]] | None = None, timeout: int = 10) -> dict[str, Any]:
+def collect(
+    base_url: str = "http://127.0.0.1:43110",
+    targets: list[dict[str, Any]] | None = None,
+    timeout: int = 10,
+) -> dict[str, Any]:
     targets = targets or DEFAULT_TARGETS
     items = []
     # check local ZeroNet availability
@@ -27,13 +31,26 @@ def collect(base_url: str = "http://127.0.0.1:43110", targets: list[dict[str, An
         address = t.get("address")
         if not address:
             continue
-        item: dict[str, Any] = {"name": name, "address": address, "url": f"{base_url.rstrip('/')}/{address}/"}
+        item: dict[str, Any] = {
+            "name": name,
+            "address": address,
+            "url": f"{base_url.rstrip('/')}/{address}/",
+        }
         if not available:
-            item["result"] = {"ok": False, "error": f"ZeroNet local node not available at {base_url}"}
+            item["result"] = {
+                "ok": False,
+                "error": f"ZeroNet local node not available at {base_url}",
+            }
         else:
             try:
-                r = requests.get(item["url"], timeout=timeout, headers={"User-Agent": "OSINTClaw/0.1"})
-                item["result"] = {"ok": r.status_code == 200, "status_code": r.status_code, "bytes": len(r.content)}
+                r = requests.get(
+                    item["url"], timeout=timeout, headers={"User-Agent": "OSINTClaw/0.1"}
+                )
+                item["result"] = {
+                    "ok": r.status_code == 200,
+                    "status_code": r.status_code,
+                    "bytes": len(r.content),
+                }
             except Exception as e:
                 item["result"] = {"ok": False, "error": str(e)[:300]}
         items.append(item)

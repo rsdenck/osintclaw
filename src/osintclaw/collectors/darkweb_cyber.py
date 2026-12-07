@@ -2,8 +2,8 @@ from __future__ import annotations
 
 from collections import Counter
 from typing import Any
-import requests
 
+import requests
 
 RANSOMWARE_LIVE = "https://api.ransomware.live/v2/recentvictims"
 
@@ -21,7 +21,9 @@ def _safe_item(raw: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def collect(limit: int = 20, timeout: int = 20, keywords: list[str] | None = None) -> dict[str, Any]:
+def collect(
+    limit: int = 20, timeout: int = 20, keywords: list[str] | None = None
+) -> dict[str, Any]:
     keywords = [k.lower() for k in (keywords or []) if k]
     try:
         r = requests.get(RANSOMWARE_LIVE, timeout=timeout, headers={"User-Agent": "OSINTClaw/0.1"})
@@ -38,13 +40,19 @@ def collect(limit: int = 20, timeout: int = 20, keywords: list[str] | None = Non
         }
 
     if not isinstance(data, list):
-        return {"source": "darkweb_cyber", "ok": False, "count": 0, "items": [], "error": "unexpected payload"}
+        return {
+            "source": "darkweb_cyber",
+            "ok": False,
+            "count": 0,
+            "items": [],
+            "error": "unexpected payload",
+        }
 
     items = [_safe_item(x) for x in data if isinstance(x, dict)]
     if keywords:
         matched = []
         for it in items:
-            hay = f"{it.get('victim','')} {it.get('group','')} {it.get('activity','')}".lower()
+            hay = f"{it.get('victim', '')} {it.get('group', '')} {it.get('activity', '')}".lower()
             if any(k in hay for k in keywords):
                 it["keyword_match"] = True
                 matched.append(it)

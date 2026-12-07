@@ -23,3 +23,11 @@ node_modules/
 # os
 .DS_Store
 osint.md
+
+# ci/build
+.coverage
+coverage.xml
+htmlcov/
+site/
+.pytest_cache/
+.ruff_cache/
