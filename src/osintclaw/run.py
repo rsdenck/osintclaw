@@ -11,6 +11,9 @@ from .collectors.cisa_kev import collect as collect_cisa_kev
 from .collectors.telegram_readonly import collect as collect_telegram
 from .collectors.onion_tor import collect as collect_onion
 from .collectors.zeronet import collect as collect_zeronet
+from .agents.base import AgentContext
+from .agents.planner import PlannerAgent
+from .agents.darkweb import DarkWebAgent
 from .analyzers.correlate import summarize
 from .reporters.json_report import write_report, now_iso
 
@@ -23,6 +26,8 @@ def main() -> int:
     cfg = load_config(args.config)
     domains = cfg.workspace.get("authorized_domains", [])
     sources = cfg.sources
+    context = AgentContext(config=cfg)
+    planner = PlannerAgent().run(context)
 
     results: dict[str, object] = {}
     if sources.get("dns_inventory", True):
@@ -46,6 +51,10 @@ def main() -> int:
         z = cfg.raw.get("zeronet", {})
         results["zeronet"] = collect_zeronet(base_url=z.get("base_url", "http://127.0.0.1:43110"), targets=z.get("targets"), timeout=int(z.get("timeout", 10)))
 
+    context.results = results
+    if sources.get("darkweb_cyber", False):
+        results["darkweb_cyber"] = DarkWebAgent().run(context)
+
     summary = summarize(results)
     payload = {
         "name": "osintclaw",
@@ -57,6 +66,10 @@ def main() -> int:
             "authorized_domains": domains,
         },
         "sources": {k: bool(v) for k, v in sources.items()},
+        "agents": {
+            "planner": planner,
+            "darkweb": {"name": "darkweb", "role": "public cyber leak-site intelligence"},
+        },
         "summary": summary,
         "results": results,
         "notes": [

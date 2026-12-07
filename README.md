@@ -1,6 +1,6 @@
 # OSINTClaw
 
-OSINTClaw is an OSINT-specialized autonomous agent runtime for authorized defensive work. It follows the same local-first, tool-using agent model as NemoClaw and ZeroClaw, but its focus is intelligence collection, correlation, exposure monitoring, and evidence-ready reporting before an issue becomes an incident.
+OSINTClaw is a framework of AI agents for authorized defensive OSINT. It follows the same local-first, tool-using agent model as NemoClaw and ZeroClaw, but its focus is intelligence collection, correlation, exposure monitoring, dark/deep web cyber reporting, and evidence-ready output before an issue becomes an incident.
 
 OSINTClaw is not a fork of NemoClaw or ZeroClaw. It is an independent agent project specialized for defensive OSINT through its system prompt, skills, collection tools, correlation rules, and reporting workflow.
 
@@ -11,12 +11,13 @@ OSINTClaw is not a fork of NemoClaw or ZeroClaw. It is an independent agent proj
 - Dependency and image exposure review (SBOM + Trivy workflow)
 - Vulnerability correlation (OSV, vendor advisories, CISA KEV, FIRST EPSS)
 - Monitoring sources for situational awareness (public feeds, Telegram channels/groups read-only, Tor/onion and ZeroNet reachability when configured)
+- Dark/deep web cyber intelligence from public ransomware leak-site indexes
 - Agent planning and reasoning over collected evidence
 - Report generation for the Denck Security workspace (`/security/osintclaw`)
 
-## Agent design
+## Agent framework
 
-OSINTClaw runs an observe, plan, collect, correlate, and report loop:
+OSINTClaw is organized as a framework of specialized agents that coordinate an observe, plan, collect, correlate, and report loop:
 
 1. Observe configured authorized scope and monitoring sources.
 2. Plan collection steps and select the minimum tools needed.
@@ -44,9 +45,11 @@ The agent must remain supervised by default. It must not exploit, brute force, b
 
 ## Architecture
 
+- `src/osintclaw/agents/` agent framework (`planner`, `darkweb`, base contracts)
 - `src/osintclaw/` Python agent core (collectors, analyzers, reporters)
 - `cmd/osintclaw-go/` Go helper for fast HTTP collection
 - `prompts/osintclaw_system.md` agent identity, scope, and operating policy
+- `src/osintclaw/collectors/darkweb_cyber.py` public dark/deep web leak-site intelligence
 - `configs/osintclaw.example.yaml` configuration template
 - `scripts/` operational scripts
 - `reports/` generated reports (local)
@@ -78,7 +81,7 @@ nvidia:
 
 ## Training and specialization
 
-OSINTClaw is specialized for OSINT through its system prompt, collection skills, correlation rules, and evaluation set. Model weights and any fine-tuning datasets must be stored outside this repository. The inference layer uses NVIDIA providers with key rotation configured locally.
+OSINTClaw is specialized for OSINT through its system prompt, agent roles, collection skills, correlation rules, and evaluation set. Model weights and any fine-tuning datasets must be stored outside this repository. The inference layer uses NVIDIA providers with key rotation configured locally.
 
 ## Output
 

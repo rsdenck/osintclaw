@@ -10,6 +10,7 @@ def summarize(results: dict[str, Any]) -> dict[str, Any]:
     telegram = results.get("telegram_readonly", {})
     onion = results.get("onion_tor", {})
     zeronet = results.get("zeronet", {})
+    darkweb = results.get("darkweb_cyber", {})
 
     highlights = []
     if kev.get("ok"):
@@ -36,6 +37,19 @@ def summarize(results: dict[str, Any]) -> dict[str, Any]:
         else:
             highlights.append({"type":"tor","severity":"warn","title":"Tor/onion nao verificado","detail":str(onion.get('note') or onion.get('error') or 'proxy indisponivel')[:200]})
 
+    if darkweb:
+        if darkweb.get("ok"):
+            groups = darkweb.get("groups") or []
+            top_group = groups[0][0] if groups else "-"
+            highlights.append({
+                "type": "darkweb",
+                "severity": "high",
+                "title": "Dark/deep web: vazamentos ransomware",
+                "detail": f"{darkweb.get('count',0)} vitimas recentes; grupo com mais casos: {top_group}",
+            })
+        else:
+            highlights.append({"type": "darkweb", "severity": "warn", "title": "Dark/deep web nao coletado", "detail": str(darkweb.get('error') or darkweb.get('note') or 'fonte indisponivel')[:200]})
+
     if zeronet:
         if zeronet.get("ok"):
             highlights.append({"type":"zeronet","severity":"info","title":"ZeroNet verificado","detail":f"{zeronet.get('reachable',0)}/{zeronet.get('count',0)} alvos acessiveis via {zeronet.get('base_url')}"})
@@ -53,5 +67,7 @@ def summarize(results: dict[str, Any]) -> dict[str, Any]:
             "tor_reachable": onion.get("reachable", 0),
             "zeronet_targets": zeronet.get("count", 0),
             "zeronet_reachable": zeronet.get("reachable", 0),
+            "darkweb_victims": darkweb.get("count", 0),
+            "darkweb_total": darkweb.get("total_available", 0),
         },
     }
