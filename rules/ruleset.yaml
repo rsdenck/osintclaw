@@ -1,0 +1,156 @@
+version: 1
+name: osintclaw-rules
+owner: rsdenck
+principles:
+  - authorized-scope-only
+  - passive-by-default
+  - evidence-first
+  - no-exploitation
+  - no-doxxing
+  - minimize-data
+
+osint:
+  - id: OSINT-00
+    file: osint/00-principles.md
+    title: OSINT Principles
+  - id: OSINT-DNS
+    file: osint/domains_dns.md
+    title: Domains and DNS
+  - id: OSINT-NET
+    file: osint/network_infra.md
+    title: Network and Infrastructure
+  - id: OSINT-WEB
+    file: osint/web_surface.md
+    title: Web Surface
+  - id: OSINT-VULN
+    file: osint/vuln_intel.md
+    title: Vulnerability Intelligence
+  - id: OSINT-DARK
+    file: osint/darkweb_threat_intel.md
+    title: Dark/Deep Web Threat Intelligence
+  - id: OSINT-BRAND
+    file: osint/brand_phishing.md
+    title: Brand, Phishing and Impersonation
+  - id: OSINT-SUPPLY
+    file: osint/supply_chain.md
+    title: Supply Chain
+  - id: OSINT-SOCIAL
+    file: osint/social_public.md
+    title: Social/Public Channels
+  - id: OSINT-REPORT
+    file: osint/reporting_evidence.md
+    title: Reporting and Evidence
+  - id: OSINT-LEAKS
+    file: osint/code_leaks.md
+    title: Code and Secret Leaks
+  - id: OSINT-CLOUD
+    file: osint/cloud_assets.md
+    title: Cloud and External Assets
+  - id: OSINT-META
+    file: osint/media_files_metadata.md
+    title: Files and Metadata
+  - id: OSINT-GEO
+    file: osint/geoint_public.md
+    title: Public Geospatial Intelligence
+  - id: OSINT-CORP
+    file: osint/financial_corporate.md
+    title: Corporate and Public Records
+  - id: OSINT-BREACH
+    file: osint/breach_exposure.md
+    title: Breach Exposure
+  - id: OSINT-IDENTITY
+    file: osint/username_identity.md
+    title: Public Identity and Username Intelligence
+  - id: OSINT-SEARCH
+    file: osint/search_archives.md
+    title: Search Engines, Archives and Public Sources
+  - id: OSINT-MOBILE
+    file: osint/mobile_app.md
+    title: Mobile App Exposure
+
+blueteam:
+  - id: BT-00
+    file: blueteam/00-principles.md
+    title: Blue Team Principles
+  - id: BT-MON
+    file: blueteam/monitoring_siem.md
+    title: Monitoring and SIEM
+  - id: BT-DET
+    file: blueteam/detection_engineering.md
+    title: Detection Engineering
+  - id: BT-IR
+    file: blueteam/incident_response.md
+    title: Incident Response
+  - id: BT-HUNT
+    file: blueteam/threat_hunting.md
+    title: Threat Hunting
+  - id: BT-VULN
+    file: blueteam/vulnerability_management.md
+    title: Vulnerability Management
+  - id: BT-HARD
+    file: blueteam/hardening.md
+    title: Hardening
+  - id: BT-IAM
+    file: blueteam/identity_access.md
+    title: Identity and Access
+  - id: BT-NET
+    file: blueteam/network_defense.md
+    title: Network Defense
+  - id: BT-END
+    file: blueteam/endpoint_malware.md
+    title: Endpoint and Malware
+  - id: BT-CLOUD
+    file: blueteam/cloud_security.md
+    title: Cloud Security
+  - id: BT-MAIL
+    file: blueteam/email_security.md
+    title: Email Security
+  - id: BT-BACKUP
+    file: blueteam/backup_recovery.md
+    title: Backup and Recovery
+  - id: BT-SOC
+    file: blueteam/soc_operations.md
+    title: SOC Operations
+  - id: BT-CONTAINER
+    file: blueteam/container_k8s.md
+    title: Containers and Kubernetes
+  - id: BT-FORENSICS
+    file: blueteam/forensics.md
+    title: Forensics
+  - id: BT-OT
+    file: blueteam/ot_ics.md
+    title: OT/ICS
+  - id: BT-APPSEC
+    file: blueteam/appsec.md
+    title: Application Security
+  - id: BT-DATA
+    file: blueteam/data_protection.md
+    title: Data Protection
+  - id: BT-MOBILE
+    file: blueteam/mobile_device.md
+    title: Mobile Device Defense
+  - id: BT-PHYSICAL
+    file: blueteam/physical_security.md
+    title: Physical Security
+  - id: BT-FRAUD
+    file: blueteam/fraud_detection.md
+    title: Fraud and Abuse Detection
+
+compliance:
+  - id: CMP-LEGAL
+    file: compliance/legal_ethics.md
+    title: Legal and Ethics
+  - id: CMP-DATA
+    file: compliance/data_handling.md
+    title: Data Handling
+  - id: CMP-SEV
+    file: compliance/severity_matrix.md
+    title: Severity Matrix
+  - id: CMP-PRIVACY
+    file: compliance/privacy_gdpr_lgpd.md
+    title: Privacy (LGPD/GDPR-aligned)
+
+mappings:
+  - id: MAP-MITRE
+    file: mappings_mitre.md
+    title: MITRE ATT&CK / DEFEND / CVE Mapping
