@@ -22,6 +22,7 @@ sources:
   darkweb_cyber: true
   nvd_recent: true
   surface_watch: true
+  vulners: false
 telegram:
   enabled: false
   mode: readonly
@@ -59,6 +60,14 @@ darkweb:
   - denck
   - denck.pro
   - ranlens
+vulners:
+  enabled: false
+  api_key: ${VULNERS_API_KEY}
+  limit: 10
+  timeout: 20
+  queries:
+    - "type:cve AND (cvss.score:[9 TO 10] OR epss.score:[0.5 TO 1]) order:published"
+    - "type:cve AND bulletinFamily:exploit order:published"
 nvd:
   enabled: true
   days: 7

@@ -4,20 +4,22 @@ import argparse
 import json
 from pathlib import Path
 
-from .config import load_config
+from .agents.base import AgentContext
+from .agents.darkweb import DarkWebAgent
+from .agents.planner import PlannerAgent
+from .analyzers.correlate import summarize
+from .analyzers.vulners_metrics import enrich_items as enrich_vulners_items
+from .collectors.cisa_kev import collect as collect_cisa_kev
 from .collectors.dns_inventory import collect as collect_dns
 from .collectors.myrecon import collect as collect_myrecon
-from .collectors.cisa_kev import collect as collect_cisa_kev
 from .collectors.nvd_recent import collect as collect_nvd
+from .collectors.onion_tor import collect as collect_onion
 from .collectors.surface_watch import collect as collect_surface
 from .collectors.telegram_readonly import collect as collect_telegram
-from .collectors.onion_tor import collect as collect_onion
+from .collectors.vulners_intel import collect as collect_vulners
 from .collectors.zeronet import collect as collect_zeronet
-from .agents.base import AgentContext
-from .agents.planner import PlannerAgent
-from .agents.darkweb import DarkWebAgent
-from .analyzers.correlate import summarize
-from .reporters.json_report import write_report, now_iso
+from .config import load_config
+from .reporters.json_report import now_iso, write_report
 
 
 def main() -> int:
@@ -47,7 +49,20 @@ def main() -> int:
         )
     if sources.get("surface_watch", True):
         sw = cfg.raw.get("surface", {})
-        results["surface_watch"] = collect_surface(targets=sw.get("targets"), timeout=int(sw.get("timeout", 12)))
+        results["surface_watch"] = collect_surface(
+            targets=sw.get("targets"), timeout=int(sw.get("timeout", 12))
+        )
+
+    if sources.get("vulners", False) and cfg.vulners.enabled:
+        v = collect_vulners(
+            api_key=cfg.vulners.api_key,
+            queries=cfg.vulners.queries,
+            limit=cfg.vulners.limit,
+            timeout=cfg.vulners.timeout,
+        )
+        if v.get("items"):
+            v["items"] = enrich_vulners_items(v["items"])
+        results["vulners"] = v
     if sources.get("telegram_readonly", False) and cfg.telegram.get("enabled", False):
         results["telegram_readonly"] = collect_telegram(
             tg_bin=cfg.telegram.get("tg_bin", "tg"),
@@ -58,11 +73,17 @@ def main() -> int:
 
     if sources.get("tor_onion", False):
         targets = cfg.raw.get("tor", {}).get("targets")
-        results["onion_tor"] = collect_onion(targets=targets, timeout=int(cfg.raw.get("tor", {}).get("timeout", 25)))
+        results["onion_tor"] = collect_onion(
+            targets=targets, timeout=int(cfg.raw.get("tor", {}).get("timeout", 25))
+        )
 
     if sources.get("zeronet", False):
         z = cfg.raw.get("zeronet", {})
-        results["zeronet"] = collect_zeronet(base_url=z.get("base_url", "http://127.0.0.1:43110"), targets=z.get("targets"), timeout=int(z.get("timeout", 10)))
+        results["zeronet"] = collect_zeronet(
+            base_url=z.get("base_url", "http://127.0.0.1:43110"),
+            targets=z.get("targets"),
+            timeout=int(z.get("timeout", 10)),
+        )
 
     context.results = results
     if sources.get("darkweb_cyber", False):
@@ -99,16 +120,16 @@ def main() -> int:
     out_md = Path(cfg.report.get("output_md", "reports/latest.md"))
     out_md.parent.mkdir(parents=True, exist_ok=True)
     lines = [
-        f"# OSINTClaw Report",
-        f"",
+        "# OSINTClaw Report",
+        "",
         f"- Generated: {payload['generatedAt']}",
         f"- Workspace: {payload['workspace'].get('name')}",
         f"- Domains: {', '.join(domains) if domains else '-'}",
-        f"",
-        f"## Highlights",
+        "",
+        "## Highlights",
     ]
     for h in summary.get("highlights", []):
-        lines.append(f"- [{h.get('severity','info')}] {h.get('title')}: {h.get('detail','')}")
+        lines.append(f"- [{h.get('severity', 'info')}] {h.get('title')}: {h.get('detail', '')}")
     if not summary.get("highlights"):
         lines.append("- No highlights")
     lines += ["", "## Counts"]
@@ -118,32 +139,45 @@ def main() -> int:
 
     publish = cfg.report.get("publish_copy_json")
     if publish:
-        allowed_sources = {"cisa_kev", "nvd_recent", "darkweb_cyber", "tor_onion", "zeronet", "surface_watch"}
+        allowed_sources = {
+            "cisa_kev",
+            "nvd_recent",
+            "darkweb_cyber",
+            "tor_onion",
+            "zeronet",
+            "surface_watch",
+            "vulners",
+        }
         public_counts = {
-            k: v for k, v in summary.get("counts", {}).items()
+            k: v
+            for k, v in summary.get("counts", {}).items()
             if k not in {"domains", "telegram_chats", "myrecon_items"}
         }
         public_highlights = [
-            h for h in summary.get("highlights", [])
-            if h.get("type") not in {"telegram", "dns"}
+            h for h in summary.get("highlights", []) if h.get("type") not in {"telegram", "dns"}
         ]
-        public_results = {
-            k: v for k, v in results.items()
-            if k in allowed_sources
-        }
+        public_results = {k: v for k, v in results.items() if k in allowed_sources}
         # redact forbidden public strings
         import re
+
         def _redact(obj):
             if isinstance(obj, str):
-                r=obj
-                for pat,rep in [(r'(?i)\bnvidia\b','Fornecedor A'),(r'(?i)\btelegram\b','Canal monitorado'),(r'(?i)\blegion\b','[redacted]'),(r'(?i)denck\.pro','dominio-autorizado'),(r'(?i)denck\.tech','dominio-autorizado')]:
-                    r=re.sub(pat,rep,r)
+                r = obj
+                for pat, rep in [
+                    (r"(?i)\bnvidia\b", "Fornecedor A"),
+                    (r"(?i)\btelegram\b", "Canal monitorado"),
+                    (r"(?i)\blegion\b", "[redacted]"),
+                    (r"(?i)denck\.pro", "dominio-autorizado"),
+                    (r"(?i)denck\.tech", "dominio-autorizado"),
+                ]:
+                    r = re.sub(pat, rep, r)
                 return r
             if isinstance(obj, list):
                 return [_redact(x) for x in obj]
             if isinstance(obj, dict):
-                return {k:_redact(v) for k,v in obj.items()}
+                return {k: _redact(v) for k, v in obj.items()}
             return obj
+
         public_results = _redact(public_results)
         public_highlights = _redact(public_highlights)
         public_counts = _redact(public_counts)
@@ -160,7 +194,9 @@ def main() -> int:
                 "planner": {
                     "agent": "planner",
                     "mode": "supervised",
-                    "selected_sources": sorted(k for k, v in sources.items() if v and k in allowed_sources),
+                    "selected_sources": sorted(
+                        k for k, v in sources.items() if v and k in allowed_sources
+                    ),
                 },
                 "darkweb": {"name": "darkweb", "role": "public cyber leak-site intelligence"},
             },
