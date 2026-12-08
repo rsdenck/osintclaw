@@ -51,7 +51,7 @@ jobs:
 
       - name: Tests
         run: |
-          pytest --cov=osintclaw --cov-report=term-missing --cov-report=xml
+          pytest --cov=osintclaw --cov-report=term-missing --cov-report=xml --cov-fail-under=65
 
       - name: Build package
         run: |

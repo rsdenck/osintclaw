@@ -8,7 +8,7 @@ Este documento descreve o pipeline de CI/CD do OSINTClaw.
 - `Security` (`.github/workflows/security.yml`): CodeQL, Gitleaks, OSV Scanner e OpenSSF Scorecard.
 - `Dependency Review` (`.github/workflows/dependency-review.yml`): revisao de dependencias em pull requests para `main`.
 - `Release` (`.github/workflows/release.yml`): build de artefatos e publicacao de GitHub Release em tags `v*`.
-- `Docs` (`.github/workflows/docs.yml`): gera bundle estatico de documentacao e publica no GitHub Pages quando habilitado.
+- `OSINTClaw` (`.github/workflows/osintclaw.yml`): execucao agendada/manual do pipeline defensivo com geracao de artifacts.
 
 ## CI
 
@@ -36,7 +36,7 @@ O workflow de seguranca executa:
 - **OSV Scanner** para vulnerabilidades em dependencias/manifestos.
 - **OpenSSF Scorecard** para boas praticas de supply chain (upload SARIF para code scanning).
 
-O workflow `Dependency Review` bloqueia PRs que introduzam dependencias com severidade alta.
+O workflow `Dependency Review` bloqueia PRs que introduzam dependencias com severidade alta (quando o Dependency Graph esta habilitado no repositorio).
 
 ## Politicas do pipeline
 

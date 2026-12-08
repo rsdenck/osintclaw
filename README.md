@@ -61,7 +61,7 @@ The agent must remain supervised by default. It must not exploit, brute force, b
 ```bash
 python -m venv .venv
 source .venv/bin/activate
-pip install -r requirements.txt
+python -m pip install -e ".[dev]"
 cp configs/osintclaw.example.yaml configs/osintclaw.local.yaml
 # fill local config (never commit it)
 python -m osintclaw.run --config configs/osintclaw.local.yaml
@@ -70,6 +70,8 @@ python -m osintclaw.run --config configs/osintclaw.local.yaml
 ## Model configuration
 
 Inference provider configuration is local-only. Store credentials in local config or environment variables and never commit them.
+
+Vulners integration is optional and defensive. Configure `VULNERS_API_KEY` via environment variable or local config (never commit keys).
 
 ## Training and specialization
 
